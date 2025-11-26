@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Taxa de Aprovação</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121937;
+      --muted: #8ea0ff;
+      --text: #e8ebff;
+      --accent: #7aa2ff;
+      --success: #65d29a;
+      --danger: #ff7a94;
+      --border: #22306b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 600px at 20% -10%, #1a224a 0%, #0b1020 40%),
+                  radial-gradient(1200px 600px at 120% 20%, #0f1a44 0%, transparent 60%),
+                  var(--bg);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 0 16px;
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      margin: 8px 0 4px;
+    }
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    input[type="text"], input[type="number"], select {
+      background: #0e1530;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      outline: none;
+      transition: border 0.2s;
+    }
+    input[type="number"] { width: 110px; }
+    input[type="text"] { width: 220px; }
+    input:focus, select:focus { border-color: var(--accent); }
+    button {
+      background: linear-gradient(180deg, #7aa2ff, #5e86f7);
+      color: #0b1020;
+      font-weight: 700;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.05s ease, box-shadow 0.2s ease;
+      box-shadow: 0 10px 16px rgba(122,162,255,0.25);
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+    button:active { transform: translateY(1px); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      font-size: 14px;
+    }
+    th {
+      background: rgba(255,255,255,0.03);
+      font-weight: 700;
+    }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .badge {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .ok { background: rgba(101,210,154,0.15); color: var(--success); border: 1px solid rgba(101,210,154,0.35); }
+    .no { background: rgba(255,122,148,0.15); color: var(--danger); border: 1px solid rgba(255,122,148,0.35); }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .kpi h3 { margin: 0; font-size: 12px; color: var(--muted); }
+    .kpi p { margin: 6px 0 0; font-size: 22px; font-weight: 700; }
+    .footer {
+      color: #9fb2ff;
+      font-size: 12px;
+      margin-top: 20px;
+      opacity: 0.9;
+    }
+    .hint { color: #a8b6ff; font-size: 12px; margin-left: 4px; }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .controls { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="title">Taxa de Aprovação</div>
+    <div class="subtitle">Insira os alunos e notas. O status e os gráficos atualizam automaticamente.</div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="controls">
+          <input id="nome" type="text" placeholder="Nome do aluno" />
+          <input id="nota" type="number" min="0" max="10" step="0.1" placeholder="Nota (0–10)" />
+          <button id="adicionar">Adicionar</button>
+          <button id="gerarDemo" class="secondary">Gerar 30 aleatórios</button>
+          <button id="limpar" class="secondary">Limpar</button>
+        </div>
+
+        <div class="controls">
+          <label>Nota mínima para aprovar:
+            <input id="limiar" type="number" min="0" max="10" step="0.1" value="6">
+          </label>
+          <label class="hint">Edite qualquer célula da tabela para atualizar.</label>
+        </div>
+
+        <table id="tabela">
+          <thead>
+            <tr>
+              <th style="width:44%">Nome</th>
+              <th style="width:18%">Nota</th>
+              <th style="width:22%">Situação</th>
+              <th style="width:16%"></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+
+        <div class="controls" style="margin-top:12px;">
+          <button id="exportCSV" class="secondary">Exportar CSV</button>
+          <input id="importCSV" type="file" accept=".csv" style="display:none" />
+          <button id="importBtn" class="secondary">Importar CSV</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kpis">
+          <div class="kpi"><h3>Total</h3><p id="kpiTotal">0</p></div>
+          <div class="kpi"><h3>Aprovados</h3><p id="kpiAprov">0</p></div>
+          <div class="kpi"><h3>Reprovados</h3><p id="kpiReprov">0</p></div>
+        </div>
+
+        <div class="controls">
+          <label>Tipo de gráfico:
+            <select id="tipoGrafico">
+              <option value="bar">Barras</option>
+              <option value="pie">Pizza</option>
+              <option value="doughnut">Rosca</option>
+            </select>
+          </label>
+        </div>
+
+        <canvas id="grafico" height="250"></canvas>
+      </div>
+    </div>
+
+    <div class="footer">
+      Dica: use <b>Exportar CSV</b> para salvar os dados e <b>Importar CSV</b> para carregar novamente mais tarde.
+    </div>
+  </div>
+
+<script>
+  const tabela = document.querySelector("#tabela tbody");
+  const nomeInput = document.getElementById("nome");
+  const notaInput = document.getElementById("nota");
+  const limiarInput = document.getElementById("limiar");
+  const tipoGrafico = document.getElementById("tipoGrafico");
+  const kpiTotal = document.getElementById("kpiTotal");
+  const kpiAprov = document.getElementById("kpiAprov");
+  const kpiReprov = document.getElementById("kpiReprov");
+
+  let chart;
+
+  function clampNota(value) {
+    if (value === "" || value === null || isNaN(value)) return null;
+    let v = parseFloat(value);
+    if (v < 0) v = 0;
+    if (v > 10) v = 10;
+    return Math.round(v * 10) / 10;
+  }
+
+  function calcularSituacao(nota, limiar) {
+    if (nota === null) return "";
+    return nota >= limiar ? "Aprovado" : "Reprovado";
+  }
+
+  function addLinha(nome="", nota=null) {
+    const tr = document.createElement("tr");
+
+    const tdNome = document.createElement("td");
+    tdNome.contentEditable = "true";
+    tdNome.innerText = nome;
+
+    const tdNota = document.createElement("td");
+    tdNota.contentEditable = "true";
+    tdNota.innerText = nota === null ? "" : nota;
+
+    const tdSit = document.createElement("td");
+    const span = document.createElement("span");
+    span.className = "badge";
+    tdSit.appendChild(span);
+
+    const tdAcoes = document.createElement("td");
+    const btnDel = document.createElement("button");
+    btnDel.className = "secondary";
+    btnDel.textContent = "Remover";
+    btnDel.onclick = () => { tr.remove(); atualizar(); };
+    tdAcoes.appendChild(btnDel);
+
+    tr.appendChild(tdNome);
+    tr.appendChild(tdNota);
+    tr.appendChild(tdSit);
+    tr.appendChild(tdAcoes);
+
+    // Eventos para atualizar em tempo real
+    tdNome.addEventListener("input", atualizar);
+    tdNota.addEventListener("input", () => {
+      const v = clampNota(tdNota.innerText.replace(",", "."));
+      tdNota.innerText = (v === null) ? "" : v;
+      colocarCursorNoFim(tdNota);
+      atualizar();
+    });
+
+    tabela.appendChild(tr);
+    atualizar();
+  }
+
+  function colocarCursorNoFim(element) {
+    const range = document.createRange();
+    const sel = window.getSelection();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function lerTabela() {
+    const dados = [];
+    const linhas = tabela.querySelectorAll("tr");
+    linhas.forEach(tr => {
+      const tds = tr.querySelectorAll("td");
+      const nome = tds[0].innerText.trim();
+      const nota = clampNota(tds[1].innerText.replace(",", "."));
+      dados.push({ nome, nota });
+    });
+    return dados;
+  }
+
+  function escreverSituacoes(limiar) {
+    tabela.querySelectorAll("tr").forEach(tr => {
+      const tds = tr.querySelectorAll("td");
+      const nota = clampNota(tds[1].innerText.replace(",", "."));
+      const sit = calcularSituacao(nota, limiar);
+      const badge = tds[2].querySelector(".badge");
+      badge.textContent = sit;
+      badge.classList.remove("ok", "no");
+      if (sit === "Aprovado") badge.classList.add("ok");
+      if (sit === "Reprovado") badge.classList.add("no");
+    });
+  }
+
+  function atualizarKPIs(dados, limiar) {
+    const total = dados.length;
+    const aprov = dados.filter(d => d.nota !== null && d.nota >= limiar).length;
+    const reprov = dados.filter(d => d.nota !== null && d.nota < limiar).length;
+    kpiTotal.textContent = total;
+    kpiAprov.textContent = aprov;
+    kpiReprov.textContent = reprov;
+    return { total, aprov, reprov };
+  }
+
+  function atualizarGrafico(aprov, reprov) {
+    const ctx = document.getElementById("grafico").getContext("2d");
+    const tipo = tipoGrafico.value; // 'bar', 'pie', 'doughnut'
+    const data = {
+      labels: ["Aprovado", "Reprovado"],
+      datasets: [{
+        label: "Quantidade",
+        data: [aprov, reprov]
+      }]
+    };
+    const options = {
+      responsive: true,
+      plugins: {
+        legend: { display: tipo !== "bar", position: "bottom" },
+        tooltip: { enabled: true },
+        title: { display: false }
+      },
+      scales: tipo === "bar" ? {
+        x: { grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#e8ebff" } },
+        y: { beginAtZero: true, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#e8ebff" } }
+      } : {}
+    };
+
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, { type: tipo, data, options });
+  }
+
+  function atualizar() {
+    const limiar = clampNota(limiarInput.value);
+    escreverSituacoes(limiar);
+    const dados = lerTabela();
+    const { aprov, reprov } = atualizarKPIs(dados, limiar);
+    atualizarGrafico(aprov, reprov);
+  }
+
+  // Botões e interações
+  document.getElementById("adicionar").addEventListener("click", () => {
+    const nome = nomeInput.value.trim() || `Aluno ${tabela.querySelectorAll("tr").length + 1}`;
+    const nota = clampNota(notaInput.value);
+    addLinha(nome, nota);
+    nomeInput.value = "";
+    notaInput.value = "";
+    nomeInput.focus();
+  });
+
+  document.getElementById("gerarDemo").addEventListener("click", () => {
+    tabela.innerHTML = "";
+    for (let i = 1; i <= 30; i++) {
+      const nota = Math.round(Math.random() * 100) / 10; // 0–10 com 1 casa
+      addLinha(`Aluno ${i}`, nota);
+    }
+    atualizar();
+  });
+
+  document.getElementById("limpar").addEventListener("click", () => {
+    tabela.innerHTML = "";
+    atualizar();
+  });
+
+  limiarInput.addEventListener("input", () => {
+    limiarInput.value = clampNota(limiarInput.value);
+    atualizar();
+  });
+
+  tipoGrafico.addEventListener("change", atualizar);
+
+  // Exportar/Importar CSV
+  document.getElementById("exportCSV").addEventListener("click", () => {
+    const dados = lerTabela();
+    let csv = "Nome,Nota\n";
+    dados.forEach(d => {
+      const notaStr = d.nota === null ? "" : String(d.nota).replace(".", ",");
+      csv += `"${(d.nome || "").replace(/"/g, '""')}",${notaStr}\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "notas_matematica.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("importBtn").addEventListener("click", () => {
+    document.getElementById("importCSV").click();
+  });
+
+  document.getElementById("importCSV").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const linhas = evt.target.result.split(/\r?\n/).filter(Boolean);
+      tabela.innerHTML = "";
+      for (let i = 1; i < linhas.length; i++) { // pula cabeçalho
+        const partes = linhas[i].split(/,(.+)/); // separa primeira vírgula (nome,nota)
+        let nome = partes[0]?.replace(/^"|"$/g, "") || "";
+        let nota = partes[1] ? partes[1].replace(",", ".") : "";
+        addLinha(nome, clampNota(nota));
+      }
+      atualizar();
+    };
+    reader.readAsText(file, "utf-8");
+    e.target.value = "";
+  });
+
+  // Inicial
+  atualizar();
+</script>
+</body>
+</html>
